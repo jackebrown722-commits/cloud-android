@@ -1,0 +1,50 @@
+name: Rooted Cloud Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android API Level (30=Android 11, 33=Android 13)'
+        required: true
+        default: '30'
+
+jobs:
+  cloud-phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # Just under the 6-hour max limit
+
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Enable KVM Hardware Acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start ws-scrcpy Web Viewer
+        run: |
+          docker run -d --name scrcpy-web -p 8000:8000 --network host shmayro/ws-scrcpy-docker
+
+      - name: Boot Rooted Android Emulator & Keep Alive
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ github.event.inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb root
+            adb wait-for-device
+            TS_IP=$(tailscale ip -4)
+            echo "=========================================="
+            echo "OPEN ON YOUR PHONE: http://$TS_IP:8000"
+            echo "ADB CONNECT: adb connect $TS_IP:5555"
+            echo "=========================================="
+            # Keeps the cloud phone running until you cancel the workflow or 350 mins pass
+            sleep 20500
