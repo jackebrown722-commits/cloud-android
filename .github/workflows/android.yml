@@ -11,7 +11,7 @@ on:
 jobs:
   cloud-phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 350 # Just under the 6-hour max limit
+    timeout-minutes: 350
 
     steps:
       - name: Connect to Tailscale
@@ -27,7 +27,7 @@ jobs:
 
       - name: Start ws-scrcpy Web Viewer
         run: |
-          docker run -d --name scrcpy-web -p 8000:8000 --network host shmayro/ws-scrcpy-docker
+          docker run -d --name ws-scrcpy --net=host ethanzhu/ws-scrcpy
 
       - name: Boot Rooted Android Emulator & Keep Alive
         uses: reactivecircus/android-emulator-runner@v2
@@ -41,10 +41,10 @@ jobs:
           script: |
             adb root
             adb wait-for-device
+            adb tcpip 5555
             TS_IP=$(tailscale ip -4)
             echo "=========================================="
             echo "OPEN ON YOUR PHONE: http://$TS_IP:8000"
             echo "ADB CONNECT: adb connect $TS_IP:5555"
             echo "=========================================="
-            # Keeps the cloud phone running until you cancel the workflow or 350 mins pass
             sleep 20500
