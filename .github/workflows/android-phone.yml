@@ -1,0 +1,58 @@
+
+name: Start Cloud Android Phone
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Connect Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+
+      - name: Install ws-scrcpy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git python3 make g++ adb
+          git clone --depth 1 --branch v0.8.1 https://github.com/NetrisTV/ws-scrcpy.git
+          cd ws-scrcpy
+          npm install
+
+      - name: Start Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: "-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot"
+          disable-animations: true
+          script: |
+            adb wait-for-device
+            adb root || true
+            adb wait-for-device
+
+            cd "$GITHUB_WORKSPACE/ws-scrcpy"
+            npm start > /tmp/ws-scrcpy.log 2>&1 &
+
+            echo "Cloud Android is running."
+            echo "Find runner Tailscale IP in admin console."
+            echo "Open http://RUNNER-IP:8000 on your phone."
+
+            sleep 180m
